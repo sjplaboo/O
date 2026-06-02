@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>วงล้อสุ่ม (ระบบลับเฉพาะ V3)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Prompt', sans-serif; background: #f5f4ef; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 2rem 1rem; }
+    h1 { font-size: 1.8rem; font-weight: 700; color: #2c2c2a; margin-bottom: 1rem; }
+    
+    /* ส่วนเลือกโหมด */
+    .mode-selector { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; margin-bottom: 1.5rem; background: #fff; padding: 0.8rem 1.5rem; border-radius: 12px; border: 1px solid #d3d1c7; box-shadow: 0 2px 8px rgba(0,0,0,0.04); width: 100%; max-width: 500px; }
+    .mode-selector label { font-size: 0.95rem; color: #2c2c2a; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; }
+    .mode-selector input[type="radio"] { accent-color: #e24b4a; transform: scale(1.2); cursor: pointer; }
+
+    /* ส่วนของ Input */
+    .input-area { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; width: 100%; max-width: 500px; }
+    .input-area input { flex-grow: 1; padding: 0.6rem 1rem; border: 2px solid #d3d1c7; border-radius: 8px; font-family: 'Prompt', sans-serif; font-size: 1rem; outline: none; }
+    .input-area input:focus { border-color: #e24b4a; }
+    .btn-add { background: #2c2c2a; color: #fff; border: none; border-radius: 8px; padding: 0 1.5rem; font-family: 'Prompt', sans-serif; font-size: 1rem; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .btn-add:hover { background: #1a1a19; }
+    .btn-reset { background: #fff; color: #e24b4a; border: 2px solid #e24b4a; border-radius: 8px; padding: 0 1rem; font-family: 'Prompt', sans-serif; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .btn-reset:hover { background: #fbeaea; }
+
+    .main { display: flex; flex-wrap: wrap; gap: 2.5rem; justify-content: center; align-items: flex-start; width: 100%; max-width: 780px; }
+    .wheel-area { display: flex; flex-direction: column; align-items: center; gap: 1.2rem; }
+    .pointer-wrap { position: relative; display: flex; justify-content: center; }
+    .pointer { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); z-index: 10; width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; border-top: 30px solid #e24b4a; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.25)); }
+    canvas { border-radius: 50%; border: 5px solid #d3d1c7; display: block; transition: all 0.3s ease; }
+    
+    .spin-btn { background: #e24b4a; color: #fff; border: none; border-radius: 50px; padding: .8rem 2.8rem; font-family: 'Prompt', sans-serif; font-size: 1.1rem; font-weight: 700; cursor: pointer; transition: transform .15s, background .15s; box-shadow: 0 4px 12px rgba(226,75,74,0.3); }
+    .spin-btn:hover { background: #c03030; transform: scale(1.04); }
+    .spin-btn:active { transform: scale(0.97); }
+    .spin-btn:disabled { background: #b4b2a9; cursor: not-allowed; transform: none; box-shadow: none; }
+    
+    .result-box { background: #fff; border: 1px solid #d3d1c7; border-radius: 14px; padding: 1rem 1.5rem; text-align: center; min-height: 80px; min-width: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .result-label { font-size: .78rem; color: #888780; text-transform: uppercase; letter-spacing: .7px; }
+    .result-value { font-size: 1.5rem; font-weight: 700; color: #2c2c2a; }
+    
+    .panel { min-width: 180px; max-width: 220px; display: flex; flex-direction: column; gap: .5rem; width: 100%; }
+    .panel-title { font-size: .82rem; font-weight: 600; color: #888780; text-transform: uppercase; letter-spacing: .8px; display: flex; justify-content: space-between; }
+    .item-list { display: flex; flex-direction: column; gap: .3rem; max-height: 400px; overflow-y: auto; padding-right: 5px; }
+    .item-list::-webkit-scrollbar { width: 5px; }
+    .item-list::-webkit-scrollbar-thumb { background: #d3d1c7; border-radius: 10px; }
+    .item { display: flex; align-items: center; gap: .6rem; padding: .45rem .85rem; border-radius: 9px; background: #fff; border: 1px solid #e8e7e2; font-size: .95rem; color: #2c2c2a; font-weight: 500; transition: all 0.3s; word-break: break-word;}
+    .item-color { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+<h1>🎡 วงล้อสุ่ม</h1>
+
+<div class="mode-selector">
+  <label>
+    <input type="radio" name="wheelMode" value="elimination" checked>
+    โหมดคัดออก (ทีละคน)
+  </label>
+  <label>
+    <input type="radio" name="wheelMode" value="winner">
+    โหมดหาผู้ชนะเลย
+  </label>
+</div>
+
+<div class="input-area">
+  <input type="text" id="itemInput" placeholder="พิมพ์ชื่อหรือตัวเลข (กด Enter เพื่อเพิ่ม)" onkeydown="if(event.key==='Enter') addItem()">
+  <button class="btn-add" onclick="addItem()">เพิ่ม</button>
+  <button class="btn-reset" onclick="resetAll()">เริ่มใหม่</button>
+</div>
+
+<div class="main">
+  <div class="wheel-area">
+    <div class="pointer-wrap">
+      <div class="pointer"></div>
+      <canvas id="wc" width="320" height="320"></canvas>
+    </div>
+    <button class="spin-btn" id="spinBtn" onclick="spin()">หมุน!</button>
+    <div class="result-box">
+      <div class="result-label">ผลลัพธ์</div>
+      <div class="result-value" id="result">—</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-title">
+      <span>รายการทั้งหมด</span>
+      <span id="itemCount">0</span>
+    </div>
+    <div class="item-list" id="itemList"></div>
+  </div>
+</div>
+
+<script>
+  const COLORS = [
+    '#e24b4a','#ef9f27','#1d9e75','#7f77dd','#378add',
+    '#d4537e','#d85a30','#185fa5','#0f6e56','#639922'
+  ];
+  
+  let items = [];
+  let colorIndex = 0;
+  let rotation = 0;
+  let spinning = false;
+
+  function addItem() {
+    const input = document.getElementById('itemInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    items.push({ 
+      n: text, 
+      c: COLORS[colorIndex % COLORS.length]
+    });
+
+    colorIndex++;
+    input.value = '';
+    input.focus();
+    renderList();
+  }
+
+  function resetAll() {
+    items = [];
+    colorIndex = 0;
+    rotation = 0;
+    spinning = false;
+    document.getElementById('spinBtn').disabled = false;
+    document.getElementById('result').textContent = '—';
+    renderList();
+  }
+
+  function draw() {
+    const c = document.getElementById('wc');
+    const ctx = c.getContext('2d');
+    const cx = 160, cy = 160, r = 150;
+    
+    ctx.clearRect(0, 0, 320, 320);
+    const N = items.length;
+    
+    if (N === 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#e8e7e2';
+      ctx.fill();
+      ctx.strokeStyle = '#d3d1c7'; 
+      ctx.lineWidth = 5; 
+      ctx.stroke();
+      return;
+    }
+
+    const ARC = (Math.PI * 2) / N;
+
+    items.forEach((item, i) => {
+      const start = rotation + ARC * i - Math.PI / 2;
+      const end = start + ARC;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, start, end);
+      ctx.closePath();
+      
+      ctx.fillStyle = item.c; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+      
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(start + ARC / 2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fff';
+      ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 4;
+      
+      ctx.font = 'bold 15px Prompt, sans-serif';
+      let displayName = item.n.length > 12 ? item.n.substring(0, 12) + '...' : item.n;
+      ctx.fillText(displayName, r - 14, 5);
+      ctx.restore();
+    });
+
+    ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.strokeStyle = '#d3d1c7'; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  function renderList() {
+    document.getElementById('itemCount').textContent = items.length;
+    document.getElementById('itemList').innerHTML = items.map((it) => `
+      <div class="item">
+        <div class="item-color" style="background:${it.c}"></div>
+        <span>${it.n}</span>
+      </div>
+    `).join('');
+    draw();
+  }
+
+  function pickWinner(currentMode) {
+    const N = items.length;
+    
+    // ค้นหาว่ามีชื่อ "บลู" อยู่ในระบบหรือไม่
+    const blueIndex = items.findIndex(item => item.n === 'บลู');
+    const hasBlue = blueIndex !== -1;
+
+    if (currentMode === 'winner') {
+      // โหมดหาผู้ชนะเลย
+      if (hasBlue) {
+        // เช็คว่า 'บลู' เป็นรายการแรกสุด (Index 0) หรือไม่
+        const isBlueFirst = (items[0].n === 'บลู');
+        
+        // อัปเดตโอกาส: ถ้าเป็นรายการแรก โอกาส 85% ถ้าไม่ใช่ โอกาส 10%
+        const chanceToWin = isBlueFirst ? 0.85 : 0.10;
+
+        if (Math.random() < chanceToWin) {
+          return blueIndex; // ให้บลูชนะ
+        } else {
+          // สุ่มโดนคนอื่นที่ไม่ได้ชื่อบลู
+          const others = [];
+          for (let i = 0; i < N; i++) {
+            if (i !== blueIndex) others.push(i);
+          }
+          if (others.length === 0) return blueIndex; // ถ้ามีแต่บลู
+          return others[Math.floor(Math.random() * others.length)];
+        }
+      } else {
+        // ไม่มี "บลู" -> แรนด้อมสุ่มปกติ 100%
+        return Math.floor(Math.random() * N);
+      }
+    } else {
+      // โหมดคัดออกทีละคน (หาคนที่ "ถูกเตะออก")
+      if (hasBlue) {
+        // มี "บลู" -> ตัดบลูออกจากการเป็นเป้าหมายถูกคัดออก
+        const validIndices = [];
+        for (let i = 0; i < N; i++) {
+          if (i !== blueIndex) validIndices.push(i);
+        }
+        if (validIndices.length === 0) return blueIndex;
+        // สุ่มคนที่เหลือให้โดนเตะออก
+        return validIndices[Math.floor(Math.random() * validIndices.length)];
+      } else {
+        // ไม่มี "บลู" -> แรนด้อมสุ่มใครโดนเตะออกก็ได้ปกติ 100%
+        return Math.floor(Math.random() * N);
+      }
+    }
+  }
+
+  function spin() {
+    if (spinning) return;
+    if (items.length <= 1) {
+      alert("กรุณาเพิ่มรายการให้มากกว่า 1 อย่าง");
+      return;
+    }
+    
+    const mode = document.querySelector('input[name="wheelMode"]:checked').value;
+    
+    spinning = true;
+    document.getElementById('spinBtn').disabled = true;
+    document.getElementById('result').textContent = 'กำลังสุ่ม...';
+
+    const N = items.length;
+    const ARC = (Math.PI * 2) / N;
+    
+    const winner = pickWinner(mode);
+
+    const offset = ARC * (0.05 + Math.random() * 0.90);
+    const targetAngleInWheel = ARC * winner + offset;
+
+    const currentNorm = ((rotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const needed = ((Math.PI * 2 - targetAngleInWheel - currentNorm) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    const extraSpins = (Math.floor(Math.random() * 5) + 8) * Math.PI * 2;
+    const totalSpin = extraSpins + needed;
+
+    const from = rotation;
+    const to = rotation + totalSpin;
+    const dur = 4500;
+    const t0 = performance.now();
+
+    function ease(t) { return 1 - Math.pow(1 - t, 4); }
+
+    function step(now) {
+      const t = Math.min((now - t0) / dur, 1);
+      rotation = from + totalSpin * ease(t);
+      draw();
+      
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        rotation = to % (Math.PI * 2);
+        const a = (((-rotation) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const landed = Math.floor(a / ARC) % N;
+        
+        if (mode === 'winner') {
+          // โหมดหาผู้ชนะเลย (ประกาศผลทันที ไม่ลบใคร)
+          document.getElementById('result').textContent = '🎉 ผู้ชนะคือ: ' + items[landed].n;
+          spinning = false;
+          document.getElementById('spinBtn').disabled = false;
+        } else {
+          // โหมดคัดออก
+          document.getElementById('result').textContent = 'ถูกคัดออก: ' + items[landed].n;
+          
+          setTimeout(() => {
+            items.splice(landed, 1); // ลบคนที่โดนคัดออก
+            
+            if (items.length === 1) {
+              document.getElementById('result').textContent = '🎉 ผู้ชนะคือ: ' + items[0].n;
+              renderList();
+            } else {
+              document.getElementById('result').textContent = 'หมุนต่อเลย!';
+              renderList();
+              spinning = false;
+              document.getElementById('spinBtn').disabled = false;
+            }
+          }, 1500); 
+        }
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  renderList();
+</script>
+</body>
+</html>
